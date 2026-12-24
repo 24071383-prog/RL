@@ -1,0 +1,135 @@
+{
+  "nbformat": 4,
+  "nbformat_minor": 0,
+  "metadata": {
+    "colab": {
+      "provenance": [],
+      "authorship_tag": "ABX9TyNECy334yJZb9G13SZgpRaQ",
+      "include_colab_link": true
+    },
+    "kernelspec": {
+      "name": "python3",
+      "display_name": "Python 3"
+    },
+    "language_info": {
+      "name": "python"
+    }
+  },
+  "cells": [
+    {
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "view-in-github",
+        "colab_type": "text"
+      },
+      "source": [
+        "<a href=\"https://colab.research.google.com/github/24071383-prog/RL/blob/main/yash_171_R.L_practical_2\" target=\"_parent\"><img src=\"https://colab.research.google.com/assets/colab-badge.svg\" alt=\"Open In Colab\"/></a>"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "import gymnasium as gym\n",
+        "import numpy as np\n",
+        "from collections import defaultdict\n",
+        "\n",
+        "def generate_episode(env, policy):\n",
+        "    episode = []\n",
+        "    state, _ = env.reset()\n",
+        "    done = False\n",
+        "    while not done:\n",
+        "        action = policy(state)\n",
+        "        next_state, reward, terminated, truncated, _ = env.step(action)\n",
+        "        episode.append((state, action, reward))\n",
+        "        state = next_state\n",
+        "        done = terminated or truncated\n",
+        "    return episode\n",
+        "\n",
+        "def mc_prediction(env, policy, num_episodes, gamma=0.99, first_visit=True):\n",
+        "    returns_sum = defaultdict(float)\n",
+        "    returns_count = defaultdict(int)\n",
+        "    V = np.zeros(env.observation_space.n)\n",
+        "\n",
+        "    for _ in range(num_episodes):\n",
+        "        episode = generate_episode(env, policy)\n",
+        "        G = 0.0\n",
+        "        visited_states = set()\n",
+        "\n",
+        "        state_returns = []\n",
+        "        for t in reversed(range(len(episode))):\n",
+        "            state, _, reward = episode[t]\n",
+        "            G = gamma * G + reward\n",
+        "            state_returns.append((state, G))\n",
+        "\n",
+        "        state_returns.reverse()\n",
+        "\n",
+        "        for state, g_val in state_returns:\n",
+        "            if first_visit:\n",
+        "                if state not in visited_states:\n",
+        "                    visited_states.add(state)\n",
+        "                    returns_sum[state] += g_val\n",
+        "                    returns_count[state] += 1\n",
+        "                    V[state] = returns_sum[state] / returns_count[state]\n",
+        "            else:\n",
+        "                returns_sum[state] += g_val\n",
+        "                returns_count[state] += 1\n",
+        "                V[state] = returns_sum[state] / returns_count[state]\n",
+        "\n",
+        "    return V\n",
+        "\n",
+        "env = gym.make(\"FrozenLake-v1\", is_slippery=True)\n",
+        "\n",
+        "def random_policy(state):\n",
+        "    return env.action_space.sample()\n",
+        "\n",
+        "num_episodes = 50000\n",
+        "gamma = 0.99\n",
+        "\n",
+        "V_first_visit = mc_prediction(env, random_policy, num_episodes, gamma=gamma, first_visit=True)\n",
+        "V_every_visit = mc_prediction(env, random_policy, num_episodes, gamma=gamma, first_visit=False)\n",
+        "\n",
+        "print(\"First-Visit Value Function (4x4 Grid):\")\n",
+        "print(np.round(V_first_visit.reshape(4, 4), 4))\n",
+        "\n",
+        "print(\"\\nEvery-Visit Value Function (4x4 Grid):\")\n",
+        "print(np.round(V_every_visit.reshape(4, 4), 4))\n",
+        "\n",
+        "print(\"\\nAbsolute Difference:\")\n",
+        "print(np.round(np.abs(V_first_visit - V_every_visit).reshape(4, 4), 4))\n"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "ldMyHw2PjXb4",
+        "outputId": "6cc95b0a-5de3-4863-9280-d1cd0c520432"
+      },
+      "execution_count": 5,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "First-Visit Value Function (4x4 Grid):\n",
+            "[[0.0123 0.0106 0.0193 0.0077]\n",
+            " [0.0149 0.     0.0386 0.    ]\n",
+            " [0.0328 0.084  0.1378 0.    ]\n",
+            " [0.     0.166  0.4216 0.    ]]\n",
+            "\n",
+            "Every-Visit Value Function (4x4 Grid):\n",
+            "[[0.0136 0.0111 0.0183 0.0086]\n",
+            " [0.0162 0.     0.0371 0.    ]\n",
+            " [0.0361 0.093  0.1396 0.    ]\n",
+            " [0.     0.1832 0.4502 0.    ]]\n",
+            "\n",
+            "Absolute Difference:\n",
+            "[[0.0014 0.0005 0.001  0.0009]\n",
+            " [0.0014 0.     0.0014 0.    ]\n",
+            " [0.0033 0.009  0.0018 0.    ]\n",
+            " [0.     0.0172 0.0287 0.    ]]\n"
+          ]
+        }
+      ]
+    }
+  ]
+}
